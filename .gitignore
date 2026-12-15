@@ -1,0 +1,7 @@
+*.[sS][mM][sS]
+*.zip
+*.bin
+*.pack
+roms/
+build/
+*.chimeraCore

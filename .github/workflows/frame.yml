@@ -1,0 +1,26 @@
+name: Native frame test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mr-finster/akmw40
+          ref: 75d27a6838e7555f4d1c8b420db7f1475989325e
+          path: upstream
+          persist-credentials: false
+      - name: Compile the SMS interpreter and frame test
+        run: |
+          cd upstream
+          python3 -I tools/akgen/gen_interp.py z80_interp.cpp
+          g++ -std=c++20 -O2 -ffp-contract=off -Isrc -Isrc/z80 \
+            src/sms/{sms,vdp,psg}.cpp z80_interp.cpp ../tests/frame.cpp -o ../frame-test
+      - name: Check inputs and replay
+        run: ./frame-test
