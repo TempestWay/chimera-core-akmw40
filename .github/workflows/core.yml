@@ -32,3 +32,10 @@ jobs:
         run: |
           meson setup kit/build/cpp kit -Dguest_cpp=true
           ninja -C kit/build/cpp > build.log || { tail -100 build.log; exit 1; }
+      - name: Link guest, run miniBox replay and package
+        run: bash build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: akmw40-x86_64
+          path: build/akmw40.chimeraCore
+          if-no-files-found: error
