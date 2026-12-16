@@ -113,6 +113,8 @@ ECL_EXPORT void FrameAdvance(uint64_t) {
     view.aspect = float(W) / H;
     view.scale = render::scene_scale(H, 4, session->options.art->scale());
     renderer->draw(target, view, uint32_t(machine->frame_count));
+    // The post-processing pass writes to the readback target.
+    renderer->finish();
     if (device->read(target, *pixels))
         for (auto &p : *pixels)
             p = (p & 0xff00ff00u) | ((p >> 16) & 255) | ((p & 255) << 16);
