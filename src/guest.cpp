@@ -3,7 +3,42 @@
 #include <cstring>
 #include <emulibc.h>
 #include <waterbox_slots.h>
-#include "sms/sms.h"
+#include <gl-bridge.h>
+#include "host/game.h"
+#include "render/gl.h"
+#include "render/renderer.h"
+
+static constexpr int W = 1024, H = 576;
+static game::Game *session;
+static gfx::Device *device;
+static gfx::Texture *target;
+static render::Renderer *renderer;
+static std::vector<uint32_t> *pixels;
+static bool gpu;
+static uint64_t context;
+static char message[512];
+
+ECL_EXPORT void SetGpuBridge(uint64_t address) {
+    gpu = chimera_gl_install(reinterpret_cast<chimera_gl_bridge_fn>(address));
+}
+
+static bool setup_video() {
+    const char *missing = nullptr;
+    if (!gpu || !gl::load(chimera_gl_lookup, &missing)) {
+        snprintf(message, sizeof message, "OpenGL bridge required (%s)", missing ? missing : "enable GPU");
+        return false;
+    }
+    std::string detail;
+    device = gfx::make_gl_device(&detail);
+    renderer = new render::Renderer;
+    if (!device || !renderer->init(device, &detail)) {
+        snprintf(message, sizeof message, "Renderer: %s", detail.c_str());
+        return false;
+    }
+    target = device->texture(W, H, gfx::Format::RGBA8, gfx::kTarget | gfx::kSampled);
+    context = chimera_gl_context_id();
+    return target != nullptr;
+}
 
 static sms::Machine *machine;
 static uint8_t buttons;
@@ -31,13 +66,30 @@ ECL_EXPORT int Init() {
         error = "Expected a raw 128 KiB .sms file without a copier header";
         return 0;
     }
-    machine = new sms::Machine{};
-    if (!machine->load_rom(data, nullptr)) {
-        error = "Invalid cartridge size";
+    char art_name[1024];
+    if (!wbx_slot_name("art", 0, art_name, sizeof art_name)) {
+        error = "Select alexkidd16.pack from AKMW40";
         return 0;
     }
-    machine->reset();
-    machine->run_cpu = sms::run_interpreter;
+    session = new game::Game;
+    session->rewind_on = false;
+    session->engine = 0;
+    std::string detail;
+    auto *art = new render::ArtPack;
+    if (!session->load(data, &detail) || !art->load(art_name, &detail)) {
+        snprintf(message, sizeof message, "AKMW40: %s", detail.c_str());
+        error = message;
+        return 0;
+    }
+    session->options.art = art;
+    session->options.widescreen = true;
+    session->view_w = 341;
+    machine = &session->m;
+    pixels = new std::vector<uint32_t>(W * H);
+    if (!setup_video()) {
+        error = message;
+        return 0;
+    }
     machine->audio.reserve(4096);
     return 1;
 }
@@ -52,15 +104,23 @@ ECL_EXPORT void SetButton(int32_t index, int32_t down) {
 
 ECL_EXPORT void FrameAdvance(uint64_t) {
     if (!machine) return;
-    machine->pad[0] = buttons;
-    machine->pause = pause_pressed;
     machine->audio.clear();
-    machine->run_frame();
+    session->frame(buttons, 0, pause_pressed);
+    if (!session->cur) return;
+    if (context != chimera_gl_context_id() && !setup_video()) return;
+    renderer->set_frame(*session->cur, machine->vdp.fb);
+    render::View view;
+    view.aspect = float(W) / H;
+    view.scale = render::scene_scale(H, 4, session->options.art->scale());
+    renderer->draw(target, view, uint32_t(machine->frame_count));
+    if (device->read(target, *pixels))
+        for (auto &p : *pixels)
+            p = (p & 0xff00ff00u) | ((p >> 16) & 255) | ((p & 255) << 16);
 }
 
-ECL_EXPORT uint32_t *GetVideoBgra() { return machine ? machine->vdp.fb : nullptr; }
-ECL_EXPORT int GetVideoWidth() { return sms::kWidth; }
-ECL_EXPORT int GetVideoHeight() { return sms::kHeight; }
+ECL_EXPORT uint32_t *GetVideoBgra() { return pixels ? pixels->data() : nullptr; }
+ECL_EXPORT int GetVideoWidth() { return W; }
+ECL_EXPORT int GetVideoHeight() { return H; }
 ECL_EXPORT int16_t *GetAudio() { return machine ? machine->audio.data() : nullptr; }
 ECL_EXPORT int GetAudioSampleCount() { return machine ? machine->audio.size() / 2 : 0; }
 ECL_EXPORT int GetMemoryDomainCount() { return machine ? 2 : 0; }

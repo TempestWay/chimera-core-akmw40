@@ -21,6 +21,7 @@ jobs:
           repository: mr-finster/akmw40
           ref: 75d27a6838e7555f4d1c8b420db7f1475989325e
           path: upstream
+          submodules: recursive
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y meson ninja-build
       - uses: actions/cache@v4
@@ -32,7 +33,8 @@ jobs:
         run: |
           meson setup kit/build/cpp kit -Dguest_cpp=true
           ninja -C kit/build/cpp > build.log || { tail -100 build.log; exit 1; }
-      - name: Link guest, run miniBox replay and package
+      - run: pip install glad2==2.0.8
+      - name: Build the recompiled game and OpenGL bridge
         run: bash build.sh
       - uses: actions/upload-artifact@v7
         with:
