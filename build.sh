@@ -25,7 +25,7 @@ compile() {
 }
 # Compile independent translation units in batches on a clean runner.
 jobs=()
-for file in src/guest.cpp build/gl-bridge-guest.cpp $(sed 's@[^ ]\+@upstream/&@g' build/sources); do
+for file in build/gl/src/gl.c src/guest.cpp build/gl-bridge-guest.cpp $(sed 's@[^ ]\+@upstream/&@g' build/sources); do
   compile "$file" &
   jobs+=("$!")
   if (( ${#jobs[@]} == 4 )); then
