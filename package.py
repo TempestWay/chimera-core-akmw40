@@ -8,7 +8,7 @@ def revision(directory):
     return subprocess.check_output(['git', '-C', directory, 'rev-parse', 'HEAD'], text=True).strip()
 
 commit = revision('.')
-version = '0.3.0-' + commit[:8]
+version = '0.3.1-' + commit[:8]
 buttons = ['P1 Up', 'P1 Down', 'P1 Left', 'P1 Right', 'P1 Button 1', 'P1 Button 2', 'Pause']
 controller = 'AKMW40 Controller'
 config = dict(
@@ -55,8 +55,8 @@ def setting(name, label, help_text, default, choices=None):
 
 setting('art', 'Picture / Art', 'Select the tile and sprite artwork.', 'remastered',
         {'remastered':'Remastered (40 Year)', 'original':'Original (8-bit)'})
-setting('widescreen', 'Picture / Widescreen', 'Choose the visible play area. Auto uses the 16:9 core canvas.',
-        'auto', {'off':'Off (4:3)', 'auto':'Auto (16:9)', '16x10':'16:10',
+setting('widescreen', 'Picture / Widescreen', 'Choose the aspect ratio of the visible play area.',
+        '16x9', {'off':'Off (4:3)', '16x10':'16:10',
                  '16x9':'16:9', '21x9':'21:9', '32x9':'32:9'})
 setting('shadows', 'Picture / Shadows', 'Draw 3D shadows.', True)
 setting('hud', 'Picture / HUD', 'Display lives, money and the Power Bracelet.', True)
