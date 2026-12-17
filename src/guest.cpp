@@ -16,7 +16,7 @@ static int W = 1024;
 static bool shadows;
 // The game keeps its original clock. Higher presentation rates insert
 // interpolated frames, with input sampled on the first tick of each group.
-static int fps, remainder, ticks, tick, sample_start, sample_count;
+static int fps, frame_phase, ticks, tick, sample_start, sample_count;
 static constexpr int clock_hz = 3579545, cycles = 59736;
 
 static bool choice(const char *key, const char *value) {
@@ -137,9 +137,9 @@ ECL_EXPORT void FrameAdvance(uint64_t) {
         tick = 0;
         ticks = 1;
         if (fps) {
-            remainder += fps * cycles;
-            ticks = remainder / clock_hz;
-            remainder %= clock_hz;
+            frame_phase += fps * cycles;
+            ticks = frame_phase / clock_hz;
+            frame_phase %= clock_hz;
         }
         machine->audio.clear();
         session->frame(buttons, 0, pause_pressed);
