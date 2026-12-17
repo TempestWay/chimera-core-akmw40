@@ -93,6 +93,7 @@ ECL_EXPORT int Init() {
     }
     session = new game::Game;
     session->rewind_on = false;
+    session->show_timer = false;
     session->engine = 0;
     std::string detail;
     auto *art = new render::ArtPack;
